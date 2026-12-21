@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1720">
+<meta name="robots" content="noindex">
+<title>Alertas Fusion</title>
+<style>
+:root{
+  --bg:#0f1720; --panel:#17212c; --panel2:#1d2935; --line:#2a3846; --tx:#e7edf3; --mut:#8c9bab;
+  --ok:#3fb37f; --warn:#e5a83b; --bad:#e5534b; --acc:#4aa3ff;
+  --p-super:#e5534b; --p-premium:#b07cff; --p-ion:#2fb8c4; --p-diesel:#e5a83b; --p-otro:#8c9bab;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 14px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+header h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{color:var(--mut);font-size:13px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+.btn:hover{border-color:#3b4d60}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#041322;font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);margin:0 0 12px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.alerts{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.alert{background:rgba(229,83,75,.12);border:1px solid rgba(229,83,75,.4);color:#ffd3d0;border-radius:10px;padding:8px 12px;font-size:14px}
+.alert.w{background:rgba(229,168,59,.12);border-color:rgba(229,168,59,.4);color:#ffe7bd}
+/* tanques */
+.tanks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tank{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;gap:12px}
+.gauge{width:46px;height:120px;border:2px solid #3a4a5b;border-radius:8px;position:relative;overflow:hidden;flex:none;background:#101820}
+.gauge .fill{position:absolute;left:0;right:0;bottom:0;transition:height .6s}
+.gauge .water{position:absolute;left:0;right:0;bottom:0;background:#3c7dd9;opacity:.9}
+.gauge .mark{position:absolute;left:0;right:0;border-top:1px dashed rgba(255,255,255,.35)}
+.tank .info{flex:1;min-width:0}
+.tank .name{font-weight:650;font-size:14px;display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.tank .big{font-size:24px;font-weight:700;margin:4px 0 0}
+.tank .pct{font-size:13px;color:var(--mut)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px;margin-top:8px}
+.kv span:nth-child(odd){color:var(--mut)}
+.kv span:nth-child(even){text-align:right}
+.bad{color:var(--bad)!important}.warn{color:var(--warn)!important}
+/* turno */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+.stat{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:10px}
+.stat div{min-width:110px}
+.stat b{display:block;font-size:22px}
+.stat small{color:var(--mut);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{color:var(--mut);font-weight:500;font-size:12px;text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:7px 6px;border-bottom:1px solid #223040}
+td.r,th.r{text-align:right}
+tr.click{cursor:pointer}
+tr.click:hover td{background:#1b2733}
+tr.det td{background:#141d27;font-size:13px;color:#cdd6df}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.tag.d{color:#a8e3c6;border-color:rgba(63,179,127,.5)}
+.tag.a{color:#ffd3d0;border-color:rgba(229,83,75,.5)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{background:none;border:0;padding:5px 10px;cursor:pointer;color:var(--mut);font-size:12px}
+.seg button.on{background:var(--panel2);color:var(--tx)}
+.chart{width:100%;height:190px;display:block}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.tip{position:fixed;pointer-events:none;background:#0b1118;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;display:none;z-index:9}
+/* login */
+.lock{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.lock .box{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+.lock h1{margin:0 0 4px;font-size:20px}
+.lock p{color:var(--mut);margin:0 0 18px;font-size:14px}
+.lock input[type=password]{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#0f1720;margin-bottom:10px}
+.lock label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin-bottom:14px}
+.err{color:var(--bad);font-size:13px;min-height:18px;margin-top:8px}
+td.r,th.r,.stat b,.big,.kv span{white-space:nowrap}
+@media(max-width:520px){
+  .wrap{padding:12px 10px 28px}
+  table{font-size:13px} td,th{padding:6px 4px}
+  .tanks{grid-template-columns:1fr 1fr;gap:8px}
+  .tank{flex-direction:column;align-items:flex-start;padding:10px;gap:8px}
+  .gauge{width:100%;height:46px}
+  .tank .big{font-size:20px}
+  .kv{font-size:12px;width:100%}
+  .stat{gap:12px}.stat div{min-width:0}.stat b{font-size:19px}
+  .card h2{flex-wrap:wrap}
+  .hm{display:none}
+}
+.muted{color:var(--mut)}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{background:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;color:var(--mut);display:inline-flex;gap:6px;align-items:center}
+.tabs button.on{background:var(--panel2);color:var(--tx);border-color:#3b4d60}
+.badge{background:var(--bad);color:#fff;border-radius:999px;font-size:11px;padding:0 6px;min-width:18px;text-align:center;font-weight:600}
+.alert.n{background:rgba(74,163,255,.1);border-color:rgba(74,163,255,.35);color:#cfe5ff}
+.alert small{display:block;opacity:.7;font-size:12px}
+.rule{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid #223040}
+.rule:last-child{border-bottom:0}
+.rule .main{flex:1;min-width:0}
+.rule .t{font-weight:600;font-size:14px}
+.rule .c{color:var(--mut);font-size:13px}
+.rule.off .t,.rule.off .c{opacity:.45}
+.sw{position:relative;width:40px;height:23px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:#33414f;border-radius:999px;cursor:pointer;transition:.2s}
+.sw span:before{content:"";position:absolute;width:17px;height:17px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--ok)}
+.sw input:checked+span:before{transform:translateX(17px)}
+.ib{background:none;border:0;color:var(--mut);cursor:pointer;padding:6px;font-size:16px;border-radius:8px}
+.ib:hover{background:var(--panel2);color:var(--tx)}
+.tag.p-urgente{color:#fff;background:var(--bad);border-color:var(--bad)}
+.tag.p-alta{color:#ffd3d0;border-color:rgba(229,83,75,.6)}
+.tag.p-normal{color:#cfe5ff;border-color:rgba(74,163,255,.5)}
+.tag.k{color:var(--mut)}
+dialog{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:0;width:min(460px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.form{padding:18px;display:flex;flex-direction:column;gap:12px}
+.form h3{margin:0;font-size:17px}
+.form label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mut)}
+.form label.row{flex-direction:row;align-items:center;gap:8px}
+.form input[type=number],.form input[type=text],.form input[type=password],.form select{background:#0f1720;border:1px solid var(--line);border-radius:10px;padding:9px 10px;color:var(--tx);width:100%}
+.form .desc{font-size:13px;color:#b9c6d3;background:var(--panel2);border-radius:10px;padding:9px 11px;line-height:1.45}
+.unit{display:flex;align-items:center;gap:8px}.unit span{color:var(--mut);white-space:nowrap}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0b1118;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;display:none;z-index:20;max-width:92vw}
+.ev{display:flex;gap:10px;padding:8px 2px;border-bottom:1px solid #223040;font-size:13px}
+.ev .f{color:var(--mut);white-space:nowrap;min-width:96px}
+.ev .dot{margin-top:5px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="lock" class="lock">
+  <form class="box" id="lockForm" autocomplete="on">
+    <h1>⛽ Alertas Fusion</h1>
+    <p>Ingresá la clave del panel.</p>
+    <input type="text" name="username" value="alertas-fusion" autocomplete="username" class="hide" aria-hidden="true">
+    <input type="password" id="pass" autocomplete="current-password" placeholder="Clave" required>
+    <label><input type="checkbox" id="remember" checked> Recordar en este dispositivo</label>
+    <button class="btn pri" style="width:100%">Entrar</button>
+    <div class="err" id="lockErr"></div>
+  </form>
+</div>
+
+<div id="app" class="wrap hide">
+  <header>
+    <div>
+      <div class="sub" style="font-size:11px;letter-spacing:.8px;text-transform:uppercase">⛽ Alertas Fusion</div>
+      <h1 id="est">Estación</h1>
+      <div class="sub" id="upd"></div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn" id="reload" title="Actualizar">↻</button>
+      <button class="btn" id="logout" title="Salir">Salir</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button data-v="tablero" class="on">Tablero</button>
+    <button data-v="alertas">Alertas <span class="badge hide" id="nAct"></span></button>
+  </nav>
+
+  <div id="v-tablero">
+  <div class="alerts" id="alerts"></div>
+
+  <section class="card">
+    <h2>Tanques ahora <span class="muted" id="medicion" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+    <div class="tanks" id="tanks"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card" id="lastShift"></section>
+    <section class="card">
+      <h2>Resumen
+        <span class="seg" id="rangoSeg">
+          <button data-d="1">Hoy</button><button data-d="7" class="on">7 días</button><button data-d="30">30 días</button>
+        </span>
+      </h2>
+      <div id="resumen"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Ventas por turno
+      <span class="seg" id="metSeg"><button data-m="p" class="on">$</button><button data-m="l">Litros</button></span>
+    </h2>
+    <svg class="chart" id="chart"></svg>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="card">
+    <h2>Historial de turnos <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">tocá un turno para ver el detalle</span></h2>
+    <div style="overflow-x:auto"><table id="hist"></table></div>
+    <div style="text-align:center;margin-top:10px"><button class="btn" id="more">Ver más</button></div>
+  </section>
+  </div>
+
+  <div id="v-alertas" class="hide">
+    <section class="card">
+      <h2>Activas ahora</h2>
+      <div class="alerts" id="activas" style="margin:0"></div>
+    </section>
+    <section class="card">
+      <h2>Mis alertas <button class="btn pri" id="nueva" style="text-transform:none;letter-spacing:0;font-size:14px;padding:6px 12px">+ Nueva alerta</button></h2>
+      <div id="ro" class="alert n hide" style="margin-bottom:10px">Para crear o modificar alertas, cargá el token de GitHub en <b>Conexión</b> (abajo).</div>
+      <div id="rules"></div>
+      <div class="muted" style="font-size:12px;margin-top:8px">Los cambios se aplican en la próxima revisión del agente (5 min como máximo).</div>
+    </section>
+    <section class="card">
+      <h2>Historial de alertas</h2>
+      <div id="eventos"></div>
+    </section>
+    <section class="card">
+      <h2>Conexión</h2>
+      <div class="form" style="padding:0">
+        <label>Repositorio<input type="text" id="ghRepo" placeholder="usuario/Alertas-Fusion"></label>
+        <label>Token de GitHub (permiso Contents: escritura sobre ese repo)<input type="password" id="ghTok" autocomplete="off" placeholder="github_pat_..."></label>
+        <div class="acts"><span class="muted" id="ghSt" style="font-size:13px;margin-right:auto;align-self:center"></span><button class="btn" id="ghSave">Guardar conexión</button></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form class="form" method="dialog" id="ruleForm">
+    <h3 id="dlgT">Nueva alerta</h3>
+    <label>Tipo de alerta<select id="fTipo"></select></label>
+    <div class="desc" id="fDesc"></div>
+    <label>Tanque<select id="fTq"></select></label>
+    <label><span id="fUmLbl">Umbral</span><div class="unit"><input type="number" id="fUm" step="any" min="0" required><span id="fUn"></span></div></label>
+    <label>Prioridad del aviso<select id="fPr"><option value="normal">Normal</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label>
+    <label id="wRep">Repetir el aviso mientras siga activa<select id="fRep"><option value="0">No repetir</option><option value="1">Cada 1 hora</option><option value="2">Cada 2 horas</option><option value="4">Cada 4 horas</option><option value="6">Cada 6 horas</option><option value="12">Cada 12 horas</option><option value="24">Cada 24 horas</option></select></label>
+    <label class="row" id="wNor"><input type="checkbox" id="fNor"> Avisar cuando se normaliza</label>
+    <label>Nota (opcional)<input type="text" id="fNota" maxlength="80" placeholder="Ej.: pedir a Puma"></label>
+    <div class="acts"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn pri" id="fOk" value="ok">Guardar</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast"></div>
+<div class="tip" id="tip"></div>
+
+<script>
+const DATA_URL = 'datos.enc.json';
+const KEY_LS = 'tq_clave';
+let REG = [], reglasEdit = false, ghSha = null;
+let D = null, clave = null, metric = 'p', rango = 7, histN = 21, abiertos = new Set();
+
+/* ---------- formato ---------- */
+const nf0 = new Intl.NumberFormat('es-AR',{maximumFractionDigits:0});
+const nf1 = new Intl.NumberFormat('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const L = v => v==null ? 's/d' : (Math.abs(v)<100 ? nf1.format(v) : nf0.format(v)) + ' L';
+const P = v => v==null ? 's/d' : '$ ' + nf0.format(v);
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function color(prod){
+  const p=(prod||'').toUpperCase();
+  if(p.includes('PREMIUM')) return 'var(--p-premium)';
+  if(p.includes('ION')) return 'var(--p-ion)';
+  if(p.includes('DIESEL')) return 'var(--p-diesel)';
+  if(p.includes('SUPER')) return 'var(--p-super)';
+  return 'var(--p-otro)';
+}
+const nombre = p => (p||'').replace(/_/g,' ');
+function fecha(txt){ // "21/12/2026 5:26" -> Date
+  const m=/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})/.exec(txt||''); if(!m) return null;
+  return new Date(+m[3],m[2]-1,+m[1],+m[4],+m[5]);
+}
+const corta = d => d ? d.toLocaleDateString('es-AR',{weekday:'short',day:'2-digit',month:'2-digit'}) : '';
+
+/* ---------- cifrado ---------- */
+const b64 = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
+async function descifrar(obj, pass){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt:b64(obj.salt), iterations:obj.iter||200000, hash:'SHA-256'},
+              base, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(obj.iv)}, key, b64(obj.data));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function cargar(pass){
+  const r = await fetch(DATA_URL + '?t=' + Date.now(), {cache:'no-store'});
+  if(!r.ok) throw new Error('sin datos ('+r.status+')');
+  return descifrar(await r.json(), pass);
+}
+
+/* ---------- login ---------- */
+async function entrar(pass, recordar){
+  try{
+    D = await cargar(pass); clave = pass;
+    if(recordar) localStorage.setItem(KEY_LS, pass);
+    document.getElementById('lock').classList.add('hide');
+    document.getElementById('app').classList.remove('hide');
+    render();
+  }catch(e){
+    document.getElementById('lockErr').textContent = /sin datos/.test(e.message) ? 'Todavía no hay datos publicados.' : 'Clave incorrecta.';
+    localStorage.removeItem(KEY_LS);
+  }
+}
+document.getElementById('lockForm').onsubmit = e => { e.preventDefault(); entrar(pass.value, remember.checked); };
+document.getElementById('logout').onclick = () => { localStorage.removeItem(KEY_LS); location.reload(); };
+document.getElementById('reload').onclick = refrescar;
+async function refrescar(){ if(!clave) return; try{ D = await cargar(clave); render(); }catch(e){} }
+setInterval(refrescar, 5*60*1000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) refrescar(); });
+const guardada = localStorage.getItem(KEY_LS); if(guardada) entrar(guardada, true);
+
+/* ---------- render ---------- */
+function render(){
+  document.getElementById('est').textContent = D.estacion;
+  document.title = 'Alertas Fusion · ' + D.estacion;
+  const act = new Date(D.actualizado.replace(' ','T'));
+  const minutos = Math.round((Date.now()-act)/60000);
+  document.getElementById('upd').innerHTML = 'Actualizado ' + act.toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) +
+    (minutos > 75 ? ' · <span class="bad">sin datos nuevos hace '+(minutos>=120?Math.round(minutos/60)+' h':minutos+' min')+' — revisar la PC de la estación</span>' : '');
+  if(!reglasEdit) REG = JSON.parse(JSON.stringify(D.reglas||[]));
+
+  // alertas activas (las calcula el agente con tus reglas)
+  const act_ = D.alertas_activas||[];
+  const al = act_.map(a=>[a.prioridad==='normal'?'n':(a.prioridad==='alta'?'w':''), `${tipoNom(a.tipo)} · ${a.texto}`, a.desde]);
+  const av = (D.avisos||[])[0];
+  if(av && (Date.now()-fecha(av.fecha)) < 8*3600e3) al.push(['w', av.texto, av.fecha]);
+  const htmlAl = al.map(a=>`<div class="alert ${a[0]}">${esc(a[1])}${a[2]?`<small>desde ${esc(a[2])}</small>`:''}</div>`).join('');
+  document.getElementById('alerts').innerHTML = htmlAl;
+  document.getElementById('activas').innerHTML = htmlAl || '<div class="muted">No hay alertas activas.</div>';
+  const nb = document.getElementById('nAct'); nb.textContent = act_.length; nb.classList.toggle('hide', !act_.length);
+
+  // tanques
+  document.getElementById('medicion').textContent = D.tanques?.[0]?.medicion ? 'última medición ' + D.tanques[0].medicion : '';
+  document.getElementById('tanks').innerHTML = (D.tanques||[]).map(t=>{
+    const pc = t.capacidad ? Math.max(0,Math.min(100,t.volumen/t.capacidad*100)) : 0;
+    const wpc = t.capacidad && t.agua_l ? Math.min(100, t.agua_l/t.capacidad*100*4) : 0; // agua exagerada x4 para que se vea
+    const mias = act_.filter(a=>a.tanque===t.tanque);
+    const bajo = mias.some(a=>['volumen_min','pct_min','autonomia_min'].includes(a.tipo));
+    const agua = mias.some(a=>a.tipo==='agua_max');
+    const auto = mias.some(a=>a.tipo==='autonomia_min');
+    const min = umbralMin(t);
+    const mark = (min!=null && t.capacidad) ? `<div class="mark" style="bottom:${Math.min(100,min/t.capacidad*100)}%" title="mínimo ${L(min)}"></div>` : '';
+    return `<div class="tank">
+      <div class="gauge"><div class="fill" style="height:${pc}%;background:${color(t.producto)}"></div>
+        <div class="water" style="height:${wpc}%"></div>${mark}</div>
+      <div class="info">
+        <div class="name"><span class="dot" style="background:${color(t.producto)}"></span>T${t.tanque} · ${esc(nombre(t.producto))}</div>
+        <div class="big num ${bajo?'bad':''}">${L(t.volumen)}</div>
+        <div class="pct num ${bajo?'bad':''}">${nf0.format(pc)}% de ${L(t.capacidad)}</div>
+        <div class="kv num">
+          <span>Alcanza</span><span class="${auto?'bad':''}">${horas(t.autonomia_h)}</span>
+          <span>Vacío</span><span>${L(t.vacio)}</span>
+          <span>Agua</span><span class="${agua?'warn':''}">${nf0.format(t.agua_mm??0)} mm · ${L(t.agua_l)}</span>
+        </div>
+      </div></div>`;
+  }).join('') || '<div class="muted">Sin medición de tanques.</div>';
+
+  renderUltimo(); renderResumen(); renderChart(); renderHist(); renderAlertas();
+}
+
+function detalleTurno(t){
+  const ventas = (t.ventas||[]).map(v=>`<tr><td><span class="dot" style="background:${color(v.producto)}"></span> ${esc(nombre(v.producto))}</td><td class="r num">${L(v.litros)}</td><td class="r num">${P(v.monto)}</td></tr>`).join('')
+    || '<tr><td colspan="3" class="muted">Sin ventas</td></tr>';
+  const desc = (t.tanques||[]).filter(x=>(x.descargas||0)>0.5);
+  const tanques = (t.tanques||[]).map(x=>`<tr><td>T${x.tanque} ${esc(nombre(x.producto))}</td><td class="r num">${L(x.stock_ini)}</td><td class="r num">${(x.descargas||0)>0.5?'+'+L(x.descargas):'—'}</td><td class="r num">${L(x.stock_fin)}</td><td class="r num ${Math.abs(x.dif||0)>difMax()?'bad':''}">${L(x.dif)}</td></tr>`).join('');
+  return `<table><tr><th>Producto</th><th class="r">Litros</th><th class="r">Monto</th></tr>${ventas}</table>
+    <div style="height:10px"></div>
+    <table><tr><th>Tanque</th><th class="r">Inicial</th><th class="r">Descarga</th><th class="r">Final</th><th class="r">Dif.</th></tr>${tanques}</table>
+    ${(t.alertas||[]).length?'<div style="margin-top:8px">'+t.alertas.map(a=>`<div class="alert" style="margin-top:6px">${esc(a)}</div>`).join('')+'</div>':''}`;
+}
+
+function renderUltimo(){
+  const t = (D.turnos||[])[0], el = document.getElementById('lastShift');
+  if(!t){ el.innerHTML='<h2>Último turno</h2><div class="muted">Sin turnos todavía.</div>'; return; }
+  const desc = (t.tanques||[]).filter(x=>(x.descargas||0)>0.5);
+  el.innerHTML = `<h2>Último turno <span class="tag">Turno ${esc(t.turno)} · ${esc(t.franja)}</span></h2>
+    <div class="muted" style="font-size:13px;margin:-4px 0 10px">${esc(t.inicio)} → ${esc(t.fin)} · ${esc(t.trx)} transacciones</div>
+    <div class="stat num"><div><b>${L(t.total_l)}</b><small>vendidos</small></div><div><b>${P(t.total_p)}</b><small>facturado</small></div>
+    <div><b>${desc.length?desc.map(x=>'+'+L(x.descargas)).join(' '):'—'}</b><small>${desc.length?'descarga '+desc.map(x=>'T'+x.tanque).join(', '):'sin descargas'}</small></div></div>
+    ${detalleTurno(t)}`;
+}
+
+function enRango(dias){
+  if(!D.turnos?.length) return [];
+  const ref = fecha(D.turnos[0].fin) || new Date();
+  let desde;
+  if(dias===1){ desde = new Date(); desde.setHours(6,0,0,0); if(new Date()<desde) desde.setDate(desde.getDate()-1); desde = new Date(desde.getTime()-60*60e3); }
+  else desde = new Date(Date.now() - dias*86400e3);
+  return D.turnos.filter(t=>{ const f=fecha(t.fin); return f && f>=desde; });
+}
+function renderResumen(){
+  const ts = enRango(rango), prod = {};
+  let l=0,p=0,desc={};
+  ts.forEach(t=>{ l+=t.total_l||0; p+=t.total_p||0;
+    (t.ventas||[]).forEach(v=>{ prod[v.producto]=prod[v.producto]||{l:0,p:0}; prod[v.producto].l+=v.litros||0; prod[v.producto].p+=v.monto||0; });
+    (t.tanques||[]).forEach(x=>{ if((x.descargas||0)>0.5){ desc[x.producto]=(desc[x.producto]||0)+x.descargas; } });
+  });
+  const filas = Object.entries(prod).sort((a,b)=>b[1].p-a[1].p).map(([k,v])=>`<tr><td><span class="dot" style="background:${color(k)}"></span> ${esc(nombre(k))}</td><td class="r num">${L(v.l)}</td><td class="r num">${P(v.p)}</td><td class="r num">${desc[k]?'+'+L(desc[k]):'—'}</td></tr>`).join('');
+  document.getElementById('resumen').innerHTML = `<div class="stat num"><div><b>${L(l)}</b><small>vendidos</small></div><div><b>${P(p)}</b><small>facturado</small></div><div><b>${ts.length}</b><small>turnos</small></div></div>
+    <table><tr><th>Producto</th><th class="r">Litros</th><th class="r">Monto</th><th class="r">Descargas</th></tr>${filas||'<tr><td colspan="4" class="muted">Sin datos en el período</td></tr>'}</table>`;
+}
+document.getElementById('rangoSeg').onclick = e=>{ const d=e.target.dataset.d; if(!d) return; rango=+d; [...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target)); renderResumen(); };
+document.getElementById('metSeg').onclick = e=>{ const m=e.target.dataset.m; if(!m) return; metric=m; [...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target)); renderChart(); };
+
+function renderChart(){
+  const svg = document.getElementById('chart'), tip = document.getElementById('tip');
+  const ts = (D.turnos||[]).slice(0,21).reverse();
+  const W = svg.clientWidth || 600, H = 190, pl=8, pr=8, pt=10, pb=26;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  if(!ts.length){ svg.innerHTML=''; return; }
+  const prods = [...new Set(ts.flatMap(t=>(t.ventas||[]).map(v=>v.producto)))];
+  const val = (t,pr)=>{ const v=(t.ventas||[]).find(x=>x.producto===pr); return v? (metric==='p'?v.monto:v.litros)||0 : 0; };
+  const tot = t => prods.reduce((s,pr)=>s+val(t,pr),0);
+  const max = Math.max(1,...ts.map(tot));
+  const bw = (W-pl-pr)/ts.length, g = Math.min(6,bw*.25);
+  let out = '';
+  [0.5,1].forEach(f=>{ const y=pt+(H-pt-pb)*(1-f); out+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="#223040"/>`; });
+  ts.forEach((t,i)=>{
+    let y = H-pb; const x = pl+i*bw+g/2, w = bw-g;
+    prods.forEach(pr=>{ const h=(H-pt-pb)*val(t,pr)/max; if(h<=0) return; y-=h;
+      out+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${color(pr)}" rx="2"/>`; });
+    out+=`<rect x="${pl+i*bw}" y="${pt}" width="${bw}" height="${H-pt-pb}" fill="transparent" data-i="${i}"/>`;
+    const f = fecha(t.fin);
+    if(t.turno==='3' || ts.length<=8) out+=`<text x="${x+w/2}" y="${H-8}" fill="#8c9bab" font-size="10" text-anchor="middle">${f?f.getDate()+'/'+(f.getMonth()+1):''}</text>`;
+  });
+  svg.innerHTML = out;
+  svg.onmousemove = svg.ontouchstart = e=>{
+    const i = e.target.dataset?.i; if(i==null){ tip.style.display='none'; return; }
+    const t = ts[i], pt0 = e.touches?e.touches[0]:e;
+    tip.innerHTML = `<b>Turno ${esc(t.turno)}</b> · ${esc(t.fin)}<br>${L(t.total_l)} · ${P(t.total_p)}` +
+      (t.ventas||[]).map(v=>`<br><span class="dot" style="background:${color(v.producto)}"></span> ${esc(nombre(v.producto))}: ${metric==='p'?P(v.monto):L(v.litros)}`).join('');
+    tip.style.display='block'; tip.style.left=Math.min(pt0.clientX+12, innerWidth-200)+'px'; tip.style.top=(pt0.clientY+12)+'px';
+  };
+  svg.onmouseleave = ()=> tip.style.display='none';
+  document.getElementById('legend').innerHTML = prods.map(p=>`<span><span class="dot" style="background:${color(p)}"></span>${esc(nombre(p))}</span>`).join('');
+}
+addEventListener('resize', ()=> D && renderChart());
+
+function renderHist(){
+  const ts = (D.turnos||[]).slice(0,histN);
+  let h = '<tr><th>Fecha</th><th>Turno</th><th class="r">Litros</th><th class="r">Monto</th><th></th></tr>';
+  ts.forEach(t=>{
+    const desc = (t.tanques||[]).some(x=>(x.descargas||0)>0.5);
+    h += `<tr class="click" data-id="${t.id}"><td>${esc(corta(fecha(t.fin)))}</td><td>${esc(t.turno)} <span class="muted hm" style="font-size:12px">${esc(t.franja)}</span></td>
+      <td class="r num">${L(t.total_l)}</td><td class="r num">${P(t.total_p)}</td>
+      <td class="r">${desc?'<span class="tag d">descarga</span> ':''}${(t.alertas||[]).length?'<span class="tag a">'+t.alertas.length+'</span>':''}</td></tr>`;
+    if(abiertos.has(t.id)) h += `<tr class="det"><td colspan="5">${detalleTurno(t)}</td></tr>`;
+  });
+  const tb = document.getElementById('hist'); tb.innerHTML = h;
+  tb.onclick = e=>{ const tr=e.target.closest('tr.click'); if(!tr) return; const id=+tr.dataset.id; abiertos.has(id)?abiertos.delete(id):abiertos.add(id); renderHist(); };
+  document.getElementById('more').classList.toggle('hide', histN >= (D.turnos||[]).length);
+}
+document.getElementById('more').onclick = ()=>{ histN += 30; renderHist(); };
+
+/* ================= ALERTAS ================= */
+const TIPOS = {
+  volumen_min:      {n:'Volumen mínimo', u:'L', lbl:'Avisar cuando queden menos de', cuando:'vivo', cond:x=>`menos de ${L(x)}`,
+                     d:'Avisa cuando el tanque baja de esta cantidad de litros.'},
+  pct_min:          {n:'Nivel mínimo (%)', u:'% de la capacidad', lbl:'Avisar cuando el nivel baje de', cuando:'vivo', cond:x=>`menos del ${nf0.format(x)}%`,
+                     d:'Igual que el volumen mínimo, pero en porcentaje de la capacidad del tanque.'},
+  autonomia_min:    {n:'Autonomía mínima', u:'horas de venta', lbl:'Avisar cuando alcance para menos de', cuando:'vivo', cond:x=>`alcanza para menos de ${nf0.format(x)} h`,
+                     d:'Con el ritmo de venta de los últimos 7 días calcula para cuántas horas alcanza el combustible del tanque. Sirve para pedir a tiempo: si el proveedor tarda 24 h en entregar, poné 36 o 48.'},
+  espacio_descarga: {n:'Espacio para descargar', u:'L de vacío', lbl:'Avisar cuando el vacío llegue a', cuando:'vivo', cond:x=>`vacío de ${L(x)} o más`,
+                     d:'Avisa cuando en el tanque ya entra esta cantidad de litros. Útil para coordinar el pedido con la capacidad del camión o de un compartimento.'},
+  agua_max:         {n:'Agua máxima', u:'mm', lbl:'Avisar si el agua supera', cuando:'vivo', cond:x=>`agua de más de ${nf0.format(x)} mm`,
+                     d:'Avisa si la altura de agua en el fondo del tanque supera este valor.'},
+  descarga:         {n:'Descarga detectada', u:'L', lbl:'Avisar si el tanque sube más de', cuando:'evento', cond:x=>`sube más de ${L(x)}`,
+                     d:'Avisa en el momento en que el tanque sube más de estos litros entre dos mediciones (descarga en curso), sin esperar al cierre del turno.'},
+  sin_medicion:     {n:'Sonda sin medir', u:'minutos', lbl:'Avisar si no mide hace más de', cuando:'vivo', cond:x=>`más de ${nf0.format(x)} min sin medir`,
+                     d:'Avisa si la sonda del tanque deja de actualizar la medición. Puede ser una falla de la sonda o de la consola.'},
+  diferencia_turno: {n:'Diferencia en el turno', u:'L', lbl:'Avisar si la diferencia supera', cuando:'turno', cond:x=>`diferencia de más de ${L(x)}`,
+                     d:'Al cierre de cada turno compara lo que bajó el tanque con lo que despacharon los surtidores. Avisa si hay faltante o sobrante mayor a este valor.'},
+  ventas_min_turno: {n:'Ventas bajas en el turno', u:'L', lbl:'Avisar si el turno vende menos de', cuando:'turno', cond:x=>`menos de ${L(x)} vendidos`,
+                     d:'Al cierre de cada turno avisa si se vendió menos de estos litros: en total (Todos) o del producto del tanque elegido. Sirve para detectar un surtidor parado.'},
+};
+const tipoNom = t => TIPOS[t]?.n || t;
+const PRN = {normal:'Normal', alta:'Alta', urgente:'Urgente'};
+function horas(h){ if(h==null) return 's/d'; return h<48 ? nf0.format(h)+' h' : nf1.format(h/24)+' días'; }
+function umbralMin(t){
+  const r = (REG||[]).filter(r=>r.activa && (r.tanque==='todos'||+r.tanque===t.tanque));
+  const v = r.filter(x=>x.tipo==='volumen_min').map(x=>+x.umbral);
+  const p = r.filter(x=>x.tipo==='pct_min' && t.capacidad).map(x=>t.capacidad*x.umbral/100);
+  const all=[...v,...p]; return all.length ? Math.max(...all) : null;
+}
+function difMax(){ const r=(REG||[]).filter(r=>r.activa && r.tipo==='diferencia_turno').map(r=>+r.umbral); return r.length?Math.min(...r):50; }
+function tqNom(v){ if(v==='todos'||v==null) return 'Todos los tanques'; const t=(D.tanques||[]).find(x=>x.tanque===+v); return 'T'+v+(t?' '+nombre(t.producto):''); }
+
+document.querySelector('.tabs').onclick = e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.getElementById('v-tablero').classList.toggle('hide', b.dataset.v!=='tablero');
+  document.getElementById('v-alertas').classList.toggle('hide', b.dataset.v!=='alertas');
+  if(b.dataset.v==='alertas') cargarReglasGH();
+};
+if(location.hash==='#alertas') setTimeout(()=>document.querySelector('.tabs [data-v=alertas]').click(),0);
+
+function renderAlertas(){
+  const puede = !!gh().tok;
+  document.getElementById('ro').classList.toggle('hide', puede);
+  document.getElementById('nueva').disabled = !puede;
+  const orden = Object.keys(TIPOS);
+  const rs = [...REG].sort((a,b)=>orden.indexOf(a.tipo)-orden.indexOf(b.tipo) || String(a.tanque).localeCompare(String(b.tanque)));
+  document.getElementById('rules').innerHTML = rs.map(r=>{
+    const T = TIPOS[r.tipo] || {n:r.tipo, cond:x=>x, cuando:'vivo'};
+    const cuando = T.cuando==='turno' ? 'al cierre de turno' : (T.cuando==='evento' ? 'en el momento' : (+r.repetir_h ? `repite cada ${r.repetir_h} h` : 'avisa una vez'));
+    return `<div class="rule ${r.activa?'':'off'}">
+      <label class="sw" title="Activar / pausar"><input type="checkbox" data-sw="${esc(r.id)}" ${r.activa?'checked':''} ${puede?'':'disabled'}><span></span></label>
+      <div class="main">
+        <div class="t">${esc(T.n)} · ${esc(tqNom(r.tanque))}</div>
+        <div class="c">${esc(T.cond(+r.umbral))} · ${cuando}${r.nota?' · '+esc(r.nota):''}</div>
+      </div>
+      <span class="tag p-${esc(r.prioridad||'normal')}">${PRN[r.prioridad]||'Normal'}</span>
+      ${puede?`<button class="ib" data-ed="${esc(r.id)}" title="Editar">✎</button><button class="ib" data-del="${esc(r.id)}" title="Borrar">🗑</button>`:''}
+    </div>`;
+  }).join('') || '<div class="muted">No hay alertas configuradas.</div>';
+
+  const pc = p => p>=5?'var(--bad)':p>=4?'var(--warn)':p<=2?'var(--ok)':'var(--acc)';
+  document.getElementById('eventos').innerHTML = (D.eventos||[]).slice(0,60).map(e=>
+    `<div class="ev"><span class="f num">${esc(e.fecha)}</span><span class="dot" style="background:${pc(e.prioridad)}"></span><span>${esc(e.texto)}</span></div>`
+  ).join('') || '<div class="muted">Todavía no se disparó ninguna alerta.</div>';
+}
+
+document.getElementById('rules').onclick = async e=>{
+  const sw=e.target.dataset?.sw, ed=e.target.dataset?.ed, del=e.target.dataset?.del;
+  if(sw){ const r=REG.find(x=>x.id===sw); r.activa=e.target.checked; await guardarReglas(r.activa?'Alerta activada':'Alerta pausada'); }
+  if(ed) abrirEditor(REG.find(x=>x.id===ed));
+  if(del){ const r=REG.find(x=>x.id===del); if(confirm(`¿Borrar la alerta "${tipoNom(r.tipo)} · ${tqNom(r.tanque)}"?`)){ REG=REG.filter(x=>x.id!==del); await guardarReglas('Alerta borrada'); } }
+};
+
+/* ---- editor ---- */
+const dlg = document.getElementById('dlg');
+let editando = null;
+function opcionesTipo(){
+  document.getElementById('fTipo').innerHTML =
+    `<optgroup label="Con la medición en vivo (cada 5 min)">${Object.entries(TIPOS).filter(([k,v])=>v.cuando!=='turno').map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</optgroup>
+     <optgroup label="Al cierre de cada turno">${Object.entries(TIPOS).filter(([k,v])=>v.cuando==='turno').map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</optgroup>`;
+  document.getElementById('fTq').innerHTML = `<option value="todos">Todos los tanques</option>` +
+    (D.tanques||[]).map(t=>`<option value="${t.tanque}">T${t.tanque} · ${esc(nombre(t.producto))} (${L(t.capacidad)})</option>`).join('');
+}
+function ajustarForm(){
+  const T = TIPOS[fTipo.value];
+  fDesc.textContent = T.d; fUmLbl.textContent = T.lbl; fUn.textContent = T.u;
+  wRep.classList.toggle('hide', T.cuando!=='vivo');
+  wNor.classList.toggle('hide', T.cuando!=='vivo');
+  fTq.querySelector('[value=todos]').textContent = fTipo.value==='ventas_min_turno' ? 'Total del turno' : 'Todos los tanques';
+}
+function abrirEditor(r){
+  opcionesTipo(); editando = r || null;
+  document.getElementById('dlgT').textContent = r ? 'Editar alerta' : 'Nueva alerta';
+  fTipo.value = r?.tipo || 'volumen_min';
+  fTq.value = String(r?.tanque ?? 'todos');
+  fUm.value = r?.umbral ?? '';
+  fPr.value = r?.prioridad || 'alta';
+  fRep.value = String(r?.repetir_h ?? 6);
+  fNor.checked = r ? r.avisar_normal!==false : true;
+  fNota.value = r?.nota || '';
+  ajustarForm(); dlg.showModal(); fUm.focus();
+}
+fTipo.onchange = ajustarForm;
+document.getElementById('nueva').onclick = ()=>abrirEditor(null);
+document.getElementById('ruleForm').onsubmit = async e=>{
+  if(e.submitter?.value!=='ok') return;
+  e.preventDefault();
+  const um = parseFloat(String(fUm.value).replace(',','.'));
+  if(!(um>=0)){ fUm.focus(); return; }
+  const r = editando || {id:'r'+Date.now().toString(36), activa:true};
+  Object.assign(r, {tipo:fTipo.value, tanque: fTq.value==='todos'?'todos':+fTq.value, umbral:um, prioridad:fPr.value,
+    repetir_h: TIPOS[fTipo.value].cuando==='vivo' ? +fRep.value : 0,
+    avisar_normal: TIPOS[fTipo.value].cuando==='vivo' ? fNor.checked : false, nota:fNota.value.trim()});
+  if(!editando) REG.push(r);
+  dlg.close();
+  await guardarReglas(editando?'Alerta actualizada':'Alerta creada');
+};
+
+/* ---- GitHub ---- */
+function gh(){ try{ return JSON.parse(localStorage.getItem('tq_gh')||'{}'); }catch(e){ return {}; } }
+function repoDefecto(){ const h=location.hostname, m=/^([^.]+)\.github\.io$/.exec(h); const seg=location.pathname.split('/').filter(Boolean)[0]; return m&&seg ? `${m[1]}/${seg}` : ''; }
+(function(){ const g=gh(); ghRepo.value = g.repo || repoDefecto(); ghTok.value = g.tok ? '••••••••••' : ''; ghSt.textContent = g.tok ? 'Conectado' : 'Sin token: solo lectura'; })();
+document.getElementById('ghSave').onclick = async ()=>{
+  const g = gh(); const tok = ghTok.value.includes('•') ? g.tok : ghTok.value.trim();
+  const repo = ghRepo.value.trim();
+  if(!tok||!repo){ ghSt.textContent='Completá repositorio y token'; return; }
+  ghSt.textContent='Probando…';
+  const r = await fetch(`https://api.github.com/repos/${repo}`, {headers:{Authorization:'Bearer '+tok}});
+  if(!r.ok){ ghSt.textContent='No pude entrar al repo ('+r.status+')'; return; }
+  const j = await r.json();
+  if(!j.permissions?.push){ ghSt.textContent='El token no tiene permiso de escritura'; return; }
+  localStorage.setItem('tq_gh', JSON.stringify({repo, tok}));
+  ghTok.value='••••••••••'; ghSt.textContent='Conectado'; renderAlertas(); cargarReglasGH();
+};
+const utf8b64 = s => btoa(unescape(encodeURIComponent(s)));
+const b64utf8 = s => decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
+async function cargarReglasGH(){
+  const g=gh(); if(!g.tok||!g.repo) return;
+  try{
+    const r = await fetch(`https://api.github.com/repos/${g.repo}/contents/reglas.json?t=${Date.now()}`, {headers:{Authorization:'Bearer '+g.tok}, cache:'no-store'});
+    if(r.status===404){ ghSha=null; return; }
+    const j = await r.json(); ghSha = j.sha;
+    REG = JSON.parse(b64utf8(j.content)).reglas || []; reglasEdit = true; renderAlertas(); render();
+  }catch(e){}
+}
+async function guardarReglas(msg){
+  const g=gh(); renderAlertas(); render();
+  try{
+    if(ghSha===null){ const r0=await fetch(`https://api.github.com/repos/${g.repo}/contents/reglas.json`,{headers:{Authorization:'Bearer '+g.tok},cache:'no-store'}); if(r0.ok) ghSha=(await r0.json()).sha; }
+    const body = {message:'alertas: '+msg.toLowerCase(), content: utf8b64(JSON.stringify({reglas:REG},null,1))};
+    if(ghSha) body.sha = ghSha;
+    const r = await fetch(`https://api.github.com/repos/${g.repo}/contents/reglas.json`, {method:'PUT', headers:{Authorization:'Bearer '+g.tok,'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    if(r.status===409||r.status===422){ toast('Alguien cambió las alertas al mismo tiempo. Recargo y probá de nuevo.'); await cargarReglasGH(); return; }
+    if(!r.ok) throw new Error(r.status);
+    ghSha = (await r.json()).content.sha; reglasEdit = true;
+    toast(msg + '. Se aplica en 5 min como máximo.');
+  }catch(e){ toast('No se pudo guardar ('+e.message+'). Revisá la conexión.'); await cargarReglasGH(); }
+}
+let tT; function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(tT); tT=setTimeout(()=>el.style.display='none',4000); }
+</script>
+</body>
+</html>
