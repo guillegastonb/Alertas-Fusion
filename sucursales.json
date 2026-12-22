@@ -1,6 +1,11 @@
 {
  "sucursales": [
   {
+   "id": "bulnes",
+   "nombre": "Bulnes",
+   "archivo": "datos_bulnes.enc.json"
+  },
+  {
    "id": "sarmiento",
    "nombre": "Sarmiento",
    "archivo": "datos_sarmiento.enc.json"
