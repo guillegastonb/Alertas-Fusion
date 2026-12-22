@@ -122,5 +122,7 @@
    "umbral": 5000
   }
  ],
- "tanques": {}
+ "tanques": {
+  "2": true
+ }
 }
