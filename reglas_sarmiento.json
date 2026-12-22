@@ -36,7 +36,7 @@
   {
    "id": "r4",
    "tanque": 4,
-   "activa": true,
+   "activa": false,
    "prioridad": "alta",
    "repetir_h": 6,
    "avisar_normal": true,
