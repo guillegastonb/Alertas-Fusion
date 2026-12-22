@@ -121,5 +121,8 @@
    "tipo": "ventas_min_turno",
    "umbral": 50
   }
- ]
+ ],
+ "tanques": {
+  "4": false
+ }
 }
