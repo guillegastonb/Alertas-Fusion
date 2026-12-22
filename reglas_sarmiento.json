@@ -1,0 +1,125 @@
+{
+ "reglas": [
+  {
+   "id": "r1",
+   "tanque": 1,
+   "activa": true,
+   "prioridad": "alta",
+   "repetir_h": 6,
+   "avisar_normal": true,
+   "nota": "",
+   "tipo": "volumen_min",
+   "umbral": 4000
+  },
+  {
+   "id": "r2",
+   "tanque": 2,
+   "activa": true,
+   "prioridad": "alta",
+   "repetir_h": 6,
+   "avisar_normal": true,
+   "nota": "",
+   "tipo": "volumen_min",
+   "umbral": 2000
+  },
+  {
+   "id": "r3",
+   "tanque": 3,
+   "activa": true,
+   "prioridad": "alta",
+   "repetir_h": 6,
+   "avisar_normal": true,
+   "nota": "",
+   "tipo": "volumen_min",
+   "umbral": 2000
+  },
+  {
+   "id": "r4",
+   "tanque": 4,
+   "activa": true,
+   "prioridad": "alta",
+   "repetir_h": 6,
+   "avisar_normal": true,
+   "nota": "",
+   "tipo": "volumen_min",
+   "umbral": 2000
+  },
+  {
+   "id": "r5",
+   "tanque": "todos",
+   "activa": true,
+   "prioridad": "alta",
+   "repetir_h": 12,
+   "avisar_normal": true,
+   "nota": "",
+   "tipo": "autonomia_min",
+   "umbral": 24
+  },
+  {
+   "id": "r6",
+   "tanque": "todos",
+   "activa": true,
+   "prioridad": "normal",
+   "repetir_h": 24,
+   "avisar_normal": true,
+   "nota": "",
+   "tipo": "agua_max",
+   "umbral": 50
+  },
+  {
+   "id": "r7",
+   "tanque": "todos",
+   "activa": true,
+   "prioridad": "normal",
+   "repetir_h": 0,
+   "avisar_normal": false,
+   "nota": "",
+   "tipo": "descarga",
+   "umbral": 500
+  },
+  {
+   "id": "r8",
+   "tanque": "todos",
+   "activa": true,
+   "prioridad": "urgente",
+   "repetir_h": 4,
+   "avisar_normal": true,
+   "nota": "",
+   "tipo": "sin_medicion",
+   "umbral": 60
+  },
+  {
+   "id": "r9",
+   "tanque": "todos",
+   "activa": false,
+   "prioridad": "normal",
+   "repetir_h": 0,
+   "avisar_normal": true,
+   "nota": "",
+   "tipo": "espacio_descarga",
+   "umbral": 10000
+  },
+  {
+   "id": "r10",
+   "tanque": "todos",
+   "activa": true,
+   "prioridad": "alta",
+   "repetir_h": 6,
+   "avisar_normal": true,
+   "nota": "",
+   "tipo": "diferencia_turno",
+   "umbral": 50
+  },
+  {
+   "id": "r11",
+   "tanque": "todos",
+   "activa": false,
+   "prioridad": "normal",
+   "repetir_h": 6,
+   "avisar_normal": true,
+   "nota": "",
+   "tipo": "ventas_min_turno",
+   "umbral": 50
+  }
+ ]
+}
