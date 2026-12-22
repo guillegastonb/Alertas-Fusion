@@ -1,0 +1,9 @@
+{
+ "sucursales": [
+  {
+   "id": "sarmiento",
+   "nombre": "Sarmiento",
+   "archivo": "datos_sarmiento.enc.json"
+  }
+ ]
+}
