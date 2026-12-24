@@ -124,5 +124,34 @@
  ],
  "tanques": {
   "2": true
+ },
+ "pedidos": {
+  "activo": true,
+  "productos": [
+   "12093",
+   "12095",
+   "30011"
+  ],
+  "autonomia_dias": 4,
+  "max_litros": 4000,
+  "llenar_pct": 90,
+  "multiplo": 500,
+  "minimo": 4000,
+  "demora_dias": 1,
+  "fecha_entrega": "proxima",
+  "dias": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "hora_desde": 7,
+  "hora_hasta": 17,
+  "cif": true,
+  "turno": "2",
+  "espera_rechazo_h": 12,
+  "vence_propuesta_h": 12
  }
 }
