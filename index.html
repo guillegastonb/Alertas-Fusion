@@ -462,7 +462,7 @@ function render(){
       </div></div>`;
   }).join('') || '<div class="muted">Sin medición de tanques.</div>';
 
-  renderSucs(); renderFiltros(); renderUltimo(); renderResumen(); renderChart(); renderHist(); renderAlertas(); renderPedidos();
+  renderSucs(); renderFiltros(); renderUltimo(); renderResumen(); renderChart(); renderHist(); renderAlertas(); renderPedidos(); accionDesdeNotificacion();
 }
 
 function detalleTurno(t){
@@ -647,6 +647,18 @@ document.querySelector('.tabs').onclick = e=>{
   if(b.dataset.v==='alertas' && !D?.combinado) cargarReglasGH();
 };
 if(location.hash==='#alertas'||location.hash==='#pedidos') setTimeout(()=>document.querySelector('.tabs [data-v='+location.hash.slice(1)+']')?.click(),600);
+let ACCION_URL = (()=>{ const q=new URLSearchParams(location.search); return q.get('accion') ? {accion:q.get('accion'), pid:q.get('pid')} : null; })();
+function accionDesdeNotificacion(){
+  if(!ACCION_URL || !D || !D.pedidos) return;
+  const pr = D.pedidos.propuesta, a = ACCION_URL; ACCION_URL = null;
+  history.replaceState(null, '', location.pathname + '?s=' + (D.sucursal||'') + '#pedidos');
+  document.querySelector('.tabs [data-v=pedidos]')?.click();
+  setTimeout(async ()=>{
+    if(!pr || pr.id !== a.pid || pr.estado !== 'pendiente'){ await avisar('Ese pedido sugerido ya no está pendiente.'); return; }
+    if(leerEnviado(pr.id)){ await avisar('Esa orden ya se envió desde este dispositivo.'); return; }
+    document.getElementById(a.accion==='rechazar' ? 'pRechazar' : 'pAprobar')?.click();
+  }, 700);
+}
 
 function tanqHab(x){ return TANQ && Object.prototype.hasOwnProperty.call(TANQ, String(x.tanque)) ? !!TANQ[String(x.tanque)] : !!x.habilitado; }
 function renderTanques(puede){
@@ -808,11 +820,32 @@ const PROD_PORTAL = {'12093':'Puma Super E15','12095':'Puma Max Premium E15','30
 const DIAS_SEM = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 const dias = h => h==null ? 's/d' : nf1.format(h/24)+' días';
 function paramsActuales(){ return Object.assign({}, (D.pedidos&&D.pedidos.parametros)||{}, PEDP||{}); }
+async function avisar(msg){ await preguntar(msg, 'Entendido', 'Cerrar'); }
 async function enviarOrden(texto){
-  const url = D.pedidos?.aprob_url; if(!url){ toast('Falta la configuración del portal en el agente.'); return false; }
-  const r = await fetch(url, {method:'POST', body:texto});
-  if(!r.ok){ toast('No se pudo enviar ('+r.status+')'); return false; }
-  return true;
+  // La orden queda en GitHub (ordenes_<sucursal>.json) y el agente la lee en su próxima vuelta.
+  const g = gh();
+  if(!g.tok || !g.repo){ await avisar('Para aprobar o rechazar desde este dispositivo cargá el token de GitHub en Alertas → Conexión (una sola vez).'); return false; }
+  const ruta = `ordenes_${D.sucursal || 'principal'}.json`;
+  const url = `https://api.github.com/repos/${g.repo}/contents/${ruta}`;
+  for(let intento=0; intento<3; intento++){
+    try{
+      let lista = [], sha = null;
+      const r0 = await fetch(url, {headers:{Authorization:'Bearer '+g.tok}, cache:'no-store'});
+      if(r0.ok){ const j = await r0.json(); sha = j.sha; try{ lista = JSON.parse(b64utf8(j.content)) || []; }catch(e){ lista = []; } }
+      else if(r0.status !== 404) throw new Error('GitHub '+r0.status);
+      lista.push({id: Date.now().toString(36)+Math.random().toString(36).slice(2,7), msg: texto, ts: new Date().toISOString()});
+      lista = lista.slice(-30);
+      const body = {message: 'pedidos: '+texto.split(' ')[0].toLowerCase(), content: utf8b64(JSON.stringify(lista, null, 1))};
+      if(sha) body.sha = sha;
+      const r = await fetch(url, {method:'PUT', headers:{Authorization:'Bearer '+g.tok,'Content-Type':'application/json'}, body: JSON.stringify(body)});
+      if(r.status===409 || r.status===422) continue;      // otro cambio al mismo tiempo: reintentar
+      if(!r.ok) throw new Error('GitHub '+r.status);
+      return true;
+    }catch(e){
+      if(intento===2){ await avisar('No se pudo enviar la orden ('+e.message+'). Revisá la conexión o el token de GitHub.'); return false; }
+    }
+  }
+  await avisar('No se pudo enviar la orden. Probá de nuevo.'); return false;
 }
 function marcarEnviado(id, que){ try{ localStorage.setItem('tq_ped_'+id, JSON.stringify({que, hora:new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})})); }catch(e){} }
 function leerEnviado(id){ try{ return JSON.parse(localStorage.getItem('tq_ped_'+id)||'null'); }catch(e){ return null; } }
