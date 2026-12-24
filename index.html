@@ -136,6 +136,18 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .fbar input::-webkit-calendar-picker-indicator{filter:invert(.7)}
 .fbar .seg{flex-wrap:wrap}
 .suc{font-size:11px;color:var(--acc);text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+.pform{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.pform label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--mut)}
+.pform input[type=number],.pform select{background:#0f1720;border:1px solid var(--line);border-radius:9px;padding:8px 9px;color:var(--tx)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{flex-direction:row!important;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 10px;color:var(--tx)!important;font-size:13px!important;cursor:pointer}
+.chips input{accent-color:var(--ok)}
+.prop{border:1px solid rgba(74,163,255,.45);background:rgba(74,163,255,.07);border-radius:12px;padding:12px}
+.prop input.lt{width:88px;background:#0f1720;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--tx);text-align:right}
+.badge2{display:inline-block;font-size:11px;border-radius:999px;padding:2px 8px;font-weight:600}
+.b-prueba{background:rgba(229,168,59,.18);color:#ffd27a;border:1px solid rgba(229,168,59,.5)}
+.b-real{background:rgba(63,179,127,.18);color:#9fe3c2;border:1px solid rgba(63,179,127,.5)}
+.monto{font-size:22px;font-weight:700}
 .tqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
 .tq{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .tq input{width:18px;height:18px;accent-color:var(--ok);flex:none}
@@ -180,6 +192,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <nav class="tabs">
     <button data-v="tablero" class="on">Tablero</button>
     <button data-v="alertas">Alertas <span class="badge hide" id="nAct"></span></button>
+    <button data-v="pedidos">Pedidos <span class="badge hide" id="nPed"></span></button>
   </nav>
 
   <div id="v-tablero">
@@ -256,6 +269,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   </div>
 </div>
 
+<div id="v-pedidos" class="hide wrap" style="padding-top:0"></div>
 <dialog id="dlg">
   <form class="form" method="dialog" id="ruleForm">
     <h3 id="dlgT">Nueva alerta</h3>
@@ -303,12 +317,12 @@ async function elegirSucursal(id){
   const u = new URL(location.href); u.searchParams.set('s', id); history.replaceState(null,'',u);
   renderSucs();
   try{ D = await cargar(clave); }catch(err){ toast('No pude abrir los datos de '+sucActual.nombre+': '+err.message); return; }
-  REG = []; TANQ = null; reglasEdit = false; ghSha = null; abiertos = new Set(); histN = 40;
+  REG = []; TANQ = null; PEDP = null; reglasEdit = false; ghSha = null; abiertos = new Set(); histN = 40;
   render();
   if(!document.getElementById('v-alertas').classList.contains('hide') && !D.combinado) cargarReglasGH();
 }
 const KEY_LS = 'tq_clave';
-let REG = [], TANQ = null, reglasEdit = false, ghSha = null;
+let REG = [], TANQ = null, PEDP = null, reglasEdit = false, ghSha = null;
 let D = null, clave = null, metric = 'p', histN = 40, abiertos = new Set();
 
 /* ---------- formato ---------- */
@@ -448,7 +462,7 @@ function render(){
       </div></div>`;
   }).join('') || '<div class="muted">Sin medición de tanques.</div>';
 
-  renderSucs(); renderFiltros(); renderUltimo(); renderResumen(); renderChart(); renderHist(); renderAlertas();
+  renderSucs(); renderFiltros(); renderUltimo(); renderResumen(); renderChart(); renderHist(); renderAlertas(); renderPedidos();
 }
 
 function detalleTurno(t){
@@ -628,9 +642,11 @@ document.querySelector('.tabs').onclick = e=>{
   document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
   document.getElementById('v-tablero').classList.toggle('hide', b.dataset.v!=='tablero');
   document.getElementById('v-alertas').classList.toggle('hide', b.dataset.v!=='alertas');
+  document.getElementById('v-pedidos').classList.toggle('hide', b.dataset.v!=='pedidos');
+  if(b.dataset.v==='pedidos' && !D?.combinado) cargarReglasGH();
   if(b.dataset.v==='alertas' && !D?.combinado) cargarReglasGH();
 };
-if(location.hash==='#alertas') setTimeout(()=>document.querySelector('.tabs [data-v=alertas]').click(),0);
+if(location.hash==='#alertas'||location.hash==='#pedidos') setTimeout(()=>document.querySelector('.tabs [data-v='+location.hash.slice(1)+']')?.click(),600);
 
 function tanqHab(x){ return TANQ && Object.prototype.hasOwnProperty.call(TANQ, String(x.tanque)) ? !!TANQ[String(x.tanque)] : !!x.habilitado; }
 function renderTanques(puede){
@@ -753,14 +769,14 @@ async function cargarReglasGH(){
     const r = await fetch(`https://api.github.com/repos/${g.repo}/contents/${reglasUrl()}?t=${Date.now()}`, {headers:{Authorization:'Bearer '+g.tok}, cache:'no-store'});
     if(r.status===404){ ghSha=null; return; }
     const j = await r.json(); ghSha = j.sha;
-    const obj = JSON.parse(b64utf8(j.content)); REG = obj.reglas || []; TANQ = obj.tanques || {}; reglasEdit = true; renderAlertas(); render();
+    const obj = JSON.parse(b64utf8(j.content)); REG = obj.reglas || []; TANQ = obj.tanques || {}; PEDP = obj.pedidos || null; reglasEdit = true; renderAlertas(); render();
   }catch(e){}
 }
 async function guardarReglas(msg){
   const g=gh(); renderAlertas(); render();
   try{
     if(ghSha===null){ const r0=await fetch(`https://api.github.com/repos/${g.repo}/contents/${reglasUrl()}`,{headers:{Authorization:'Bearer '+g.tok},cache:'no-store'}); if(r0.ok) ghSha=(await r0.json()).sha; }
-    const body = {message:'alertas: '+msg.toLowerCase(), content: utf8b64(JSON.stringify({reglas:REG, tanques:TANQ||{}},null,1))};
+    const body = {message:'alertas: '+msg.toLowerCase(), content: utf8b64(JSON.stringify(Object.assign({reglas:REG, tanques:TANQ||{}}, PEDP?{pedidos:PEDP}:{}),null,1))};
     if(ghSha) body.sha = ghSha;
     const r = await fetch(`https://api.github.com/repos/${g.repo}/contents/${reglasUrl()}`, {method:'PUT', headers:{Authorization:'Bearer '+g.tok,'Content-Type':'application/json'}, body:JSON.stringify(body)});
     if(r.status===409||r.status===422){ toast('Alguien cambió las alertas al mismo tiempo. Recargo y probá de nuevo.'); await cargarReglasGH(); return; }
@@ -770,6 +786,127 @@ async function guardarReglas(msg){
   }catch(e){ toast('No se pudo guardar ('+e.message+'). Revisá la conexión.'); await cargarReglasGH(); }
 }
 let tT; function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(tT); tT=setTimeout(()=>el.style.display='none',4000); }
+
+/* ================= PEDIDOS ================= */
+const PROD_PORTAL = {'12093':'Puma Super E15','12095':'Puma Max Premium E15','30011':'ION Puma Diesel B12.5','32015':'Puma D-500 (AD) B12.5'};
+const DIAS_SEM = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const dias = h => h==null ? 's/d' : nf1.format(h/24)+' días';
+function paramsActuales(){ return Object.assign({}, (D.pedidos&&D.pedidos.parametros)||{}, PEDP||{}); }
+async function enviarOrden(texto){
+  const url = D.pedidos?.aprob_url; if(!url){ toast('Falta la configuración del portal en el agente.'); return false; }
+  const r = await fetch(url, {method:'POST', body:texto});
+  if(!r.ok){ toast('No se pudo enviar ('+r.status+')'); return false; }
+  return true;
+}
+function renderPedidos(){
+  const el = document.getElementById('v-pedidos'); if(!el || !D) return;
+  const nb = document.getElementById('nPed'); const pend = D.pedidos?.propuesta && D.pedidos.propuesta.estado==='pendiente';
+  nb.textContent = pend ? '1' : ''; nb.classList.toggle('hide', !pend);
+  if(D.combinado){ el.innerHTML = '<section class="card"><div class="muted">Los pedidos se manejan por estación: elegí <b>Sarmiento</b> o <b>Bulnes</b> arriba.</div></section>'; return; }
+  const P = D.pedidos;
+  if(!P){ el.innerHTML = '<section class="card"><h2>Pedidos a Puma</h2><div class="muted">El agente de esta estación todavía no tiene configurado el portal de Puma (sección <b>[portal]</b> de config.ini).</div></section>'; return; }
+  const p = paramsActuales(), puede = !!gh().tok;
+  const modo = P.modo==='real' ? '<span class="badge2 b-real">MODO REAL</span>' : '<span class="badge2 b-prueba">MODO PRUEBA · no solicita</span>';
+  let h = '';
+
+  // propuesta
+  const pr = P.propuesta;
+  if(pr && pr.estado==='pendiente'){
+    const tot = pr.lineas.reduce((s,x)=>s+x.litros,0);
+    h += `<section class="card"><h2>Pedido sugerido ${modo}</h2><div class="prop">
+      <div class="muted" style="font-size:13px;margin-bottom:8px">Propuesto ${esc(pr.creada)} · entrega estimada <b>${esc(pr.entrega)}</b></div>
+      <div style="overflow-x:auto"><table><tr><th>Producto</th><th class="r">Hoy</th><th class="r">Alcanza</th><th class="r">Cist.</th><th class="r">Litros</th></tr>
+      ${pr.lineas.map(x=>`<tr><td><span class="dot" style="background:${color(x.producto)}"></span> ${esc(x.producto)}</td><td class="r num">${L(x.volumen)}</td><td class="r num">${dias(x.autonomia_h)}</td><td class="r num">${x.cisterna}</td>
+        <td class="r"><input class="lt num" type="number" step="500" min="0" data-cod="${esc(x.codigo)}" value="${x.litros}"></td></tr>`).join('')}
+      </table></div>
+      <div class="stat num" style="margin-top:10px"><div><b>${L(tot)}</b><small>total</small></div><div><b>${pr.estimado?P_(pr.estimado):'s/d'}</b><small>monto estimado</small></div></div>
+      <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="pAprobar">✅ Aprobar pedido</button><button class="btn" id="pRechazar">Rechazar</button></div>
+      <div class="muted" style="font-size:12px;margin-top:6px">El agente lo procesa en 5 minutos como máximo. ${P.modo==='real'?'Al aprobar se SOLICITA en el portal y te llega el monto a pagar.':'Modo prueba: completa el formulario del portal y te manda la captura, sin solicitar.'}</div>
+    </div></section>`;
+  } else {
+    const nec = (P.necesidad||[]);
+    h += `<section class="card"><h2>Pedido sugerido ${modo}</h2>
+      <div class="muted" style="margin-bottom:10px">${p.activo===false?'Los pedidos automáticos están <b>desactivados</b>.':'No hay pedido sugerido ahora.'} ${P.bloqueo?'<br>'+esc(P.bloqueo):''}</div>
+      <table><tr><th>Producto</th><th class="r">Stock</th><th class="r">Ritmo</th><th class="r">Alcanza</th><th class="r">Pedir</th></tr>
+      ${nec.map(x=>`<tr><td><span class="dot" style="background:${color(x.producto)}"></span> ${esc(PROD_PORTAL[x.codigo]||x.producto)}</td><td class="r num">${L(x.volumen)}</td><td class="r num">${nf1.format(x.ritmo_lh)} L/h</td>
+        <td class="r num ${x.autonomia_h!=null && x.autonomia_h < (p.autonomia_dias||4)*24 ? 'bad':''}">${dias(x.autonomia_h)}</td><td class="r num">${x.pedir?L(x.pedir):'—'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Sin productos habilitados con tanque activo.</td></tr>'}
+      </table></section>`;
+  }
+
+  // cuenta
+  const c = P.cuenta;
+  if(c) h += `<section class="card"><h2>Cuenta en el portal de Puma <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">${esc(c.actualizado||'')}</span></h2>
+    <div class="stat num"><div><b class="${(c.saldo_disponible||0)<0?'bad':''}">${P_(c.saldo_disponible)}</b><small>saldo disponible</small></div>
+    <div><b>${P_(c.sin_facturar)}</b><small>pedidos sin facturar</small></div><div><b>${P_(c.vencidas)}</b><small>facturas vencidas</small></div></div></section>`;
+
+  // historial
+  const hs = P.historial||[], ps = (P.propuestas||[]).filter(x=>x.estado!=='cargada');
+  h += `<section class="card"><h2>Pedidos cargados</h2><div style="overflow-x:auto"><table>
+    <tr><th>Pedido</th><th>Cargado</th><th>Entrega</th><th class="r">Litros</th><th class="r">Monto a pagar</th><th>Estado</th></tr>
+    ${hs.map(x=>`<tr><td class="num">${esc(x.portal_id)}</td><td>${esc(x.fecha)}</td><td>${esc(x.entrega)}</td><td class="r num">${L(x.lineas.reduce((s,y)=>s+y.litros,0))}</td><td class="r num"><b>${P_(x.total)}</b></td><td><span class="tag">${esc(x.estado)}</span></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Todavía no se cargó ningún pedido desde Alertas Fusion.</td></tr>'}
+    </table></div>
+    ${ps.length?`<div style="height:12px"></div><h2>Propuestas anteriores</h2><table><tr><th>Fecha</th><th class="r">Litros</th><th>Resultado</th></tr>
+      ${ps.slice(0,10).map(x=>`<tr><td>${esc(x.creada)}</td><td class="r num">${L(x.lineas.reduce((s,y)=>s+y.litros,0))}</td><td>${esc(x.estado)}${x.resultado?' · <span class="muted">'+esc(x.resultado.slice(0,140))+'</span>':''}</td></tr>`).join('')}</table>`:''}
+  </section>`;
+
+  // parámetros
+  const prods = p.productos||[], dsel = (p.dias||[]).map(Number);
+  h += `<section class="card"><h2>Parámetros de pedido</h2>
+    ${puede?'':'<div class="alert n" style="margin-bottom:10px">Para modificar los parámetros cargá el token de GitHub en Alertas → <b>Conexión</b>.</div>'}
+    <div class="pform" id="pform">
+      <label class="row" style="flex-direction:row;align-items:center;gap:8px;color:var(--tx);font-size:14px"><input type="checkbox" id="pp_activo" ${p.activo!==false?'checked':''}> Pedidos automáticos activos</label>
+      <label>Pedir cuando el combustible alcance para menos de (días)<input type="number" id="pp_autonomia_dias" min="1" max="30" step="0.5" value="${p.autonomia_dias??4}"></label>
+      <label>Litros máximos por pedido<input type="number" id="pp_max_litros" min="500" max="38000" step="500" value="${p.max_litros??4000}"></label>
+      <label>Llenar el tanque hasta (%)<input type="number" id="pp_llenar_pct" min="10" max="100" step="5" value="${p.llenar_pct??90}"></label>
+      <label>Redondear a múltiplos de (L)<input type="number" id="pp_multiplo" min="1" step="100" value="${p.multiplo??500}"></label>
+      <label>Mínimo por producto (L)<input type="number" id="pp_minimo" min="0" step="500" value="${p.minimo??1000}"></label>
+      <label>Demora de entrega (días)<input type="number" id="pp_demora_dias" min="0" max="10" step="1" value="${p.demora_dias??2}"></label>
+      <label>Proponer desde (hora)<input type="number" id="pp_hora_desde" min="0" max="23" value="${p.hora_desde??7}"></label>
+      <label>Proponer hasta (hora)<input type="number" id="pp_hora_hasta" min="1" max="24" value="${p.hora_hasta??17}"></label>
+      <label>Flete<select id="pp_cif"><option value="1" ${p.cif!==false?'selected':''}>CIF (lo lleva Puma)</option><option value="0" ${p.cif===false?'selected':''}>Retiro con transporte propio</option></select></label>
+      <label>Si rechazo, no volver a proponer por (horas)<input type="number" id="pp_espera_rechazo_h" min="1" max="168" value="${p.espera_rechazo_h??12}"></label>
+    </div>
+    <div style="height:12px"></div>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">Productos que se piden automáticamente</div>
+    <div class="chips">${Object.entries(PROD_PORTAL).map(([k,v])=>`<label><input type="checkbox" class="pp_prod" value="${k}" ${prods.includes(k)?'checked':''}> ${esc(v)}</label>`).join('')}</div>
+    <div style="height:10px"></div>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">Días en que puede proponer</div>
+    <div class="chips">${DIAS_SEM.map((d,i)=>`<label><input type="checkbox" class="pp_dia" value="${i}" ${dsel.includes(i)?'checked':''}> ${d}</label>`).join('')}</div>
+    <div class="acts" style="justify-content:flex-start;margin-top:14px"><button class="btn pri" id="pGuardar" ${puede?'':'disabled'}>Guardar parámetros</button></div>
+  </section>`;
+  el.innerHTML = h;
+
+  const ap = document.getElementById('pAprobar');
+  if(ap) ap.onclick = async ()=>{
+    const orig = Object.fromEntries(pr.lineas.map(x=>[x.codigo,x.litros]));
+    const nuevos = [...el.querySelectorAll('input.lt')].map(i=>[i.dataset.cod, Math.max(0, Math.round(+i.value||0))]);
+    const total = nuevos.reduce((s,x)=>s+x[1],0);
+    if(total<=0){ toast('El pedido quedó en 0 L.'); return; }
+    if(total > (p.max_litros||38000) && !confirm(`El pedido suma ${L(total)}, más que el máximo configurado (${L(p.max_litros)}). ¿Aprobar igual?`)) return;
+    const det = nuevos.map(([c,l])=>`${PROD_PORTAL[c]||c}: ${L(l)}`).join('\n');
+    if(!confirm(`${P.modo==='real'?'Se SOLICITARÁ en el portal de Puma':'Modo prueba: se completará el formulario sin solicitar'}:\n\n${det}\nEntrega estimada: ${pr.entrega}\n\n¿Confirmás?`)) return;
+    for(const [c,l] of nuevos){ if(l!==orig[c]) if(!await enviarOrden(`LITROS ${pr.id} ${pr.codigo} ${c} ${l}`)) return; }
+    if(await enviarOrden(`APROBAR ${pr.id} ${pr.codigo}`)){ toast('Aprobado. El agente lo procesa en 5 minutos como máximo.'); ap.disabled = true; }
+  };
+  const re = document.getElementById('pRechazar');
+  if(re) re.onclick = async ()=>{ if(confirm('¿Rechazar el pedido sugerido?') && await enviarOrden(`RECHAZAR ${pr.id} ${pr.codigo}`)){ toast('Rechazado.'); re.disabled = true; } };
+  const g = document.getElementById('pGuardar');
+  if(g) g.onclick = async ()=>{
+    const num = id => +document.getElementById(id).value;
+    PEDP = Object.assign(paramsActuales(), {
+      activo: document.getElementById('pp_activo').checked,
+      autonomia_dias: num('pp_autonomia_dias'), max_litros: num('pp_max_litros'), llenar_pct: num('pp_llenar_pct'),
+      multiplo: num('pp_multiplo'), minimo: num('pp_minimo'), demora_dias: num('pp_demora_dias'),
+      hora_desde: num('pp_hora_desde'), hora_hasta: num('pp_hora_hasta'), cif: document.getElementById('pp_cif').value==='1',
+      espera_rechazo_h: num('pp_espera_rechazo_h'),
+      productos: [...el.querySelectorAll('.pp_prod:checked')].map(i=>i.value),
+      dias: [...el.querySelectorAll('.pp_dia:checked')].map(i=>+i.value)});
+    if(PEDP.max_litros > 38000){ toast('El portal acepta hasta 38.000 L por pedido.'); return; }
+    await guardarReglas('Parámetros de pedido guardados');
+    renderPedidos();
+  };
+}
+const P_ = v => v==null ? 's/d' : '$ ' + nf0.format(v);
 </script>
 </body>
 </html>
