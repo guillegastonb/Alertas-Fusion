@@ -695,7 +695,7 @@ document.getElementById('rules').onclick = async e=>{
   const sw=e.target.dataset?.sw, ed=e.target.dataset?.ed, del=e.target.dataset?.del;
   if(sw){ const r=REG.find(x=>x.id===sw); r.activa=e.target.checked; await guardarReglas(r.activa?'Alerta activada':'Alerta pausada'); }
   if(ed) abrirEditor(REG.find(x=>x.id===ed));
-  if(del){ const r=REG.find(x=>x.id===del); if(confirm(`¿Borrar la alerta "${tipoNom(r.tipo)} · ${tqNom(r.tanque)}"?`)){ REG=REG.filter(x=>x.id!==del); await guardarReglas('Alerta borrada'); } }
+  if(del){ const r=REG.find(x=>x.id===del); if(await preguntar(`¿Borrar la alerta "${tipoNom(r.tipo)} · ${tqNom(r.tanque)}"?`,'Borrar','Cancelar',true)){ REG=REG.filter(x=>x.id!==del); await guardarReglas('Alerta borrada'); } }
 };
 
 /* ---- editor ---- */
@@ -785,6 +785,22 @@ async function guardarReglas(msg){
     toast(msg + '. Se aplica en 5 min como máximo.');
   }catch(e){ toast('No se pudo guardar ('+e.message+'). Revisá la conexión.'); await cargarReglasGH(); }
 }
+/* Confirmación propia (el confirm() del navegador no aparece en algunos celulares y devuelve "Cancelar") */
+function preguntar(msg, si='Confirmar', no='Cancelar', peligro=false){
+  return new Promise(res=>{
+    const fondo=document.createElement('div');
+    fondo.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    const caja=document.createElement('div');
+    caja.style.cssText='background:var(--panel,#16202b);border:1px solid var(--line,#2a3644);border-radius:14px;max-width:420px;width:100%;padding:18px;color:var(--tx,#e8eef5);box-shadow:0 10px 40px rgba(0,0,0,.5)';
+    caja.innerHTML='<div style="white-space:pre-line;font-size:15px;line-height:1.45;margin-bottom:16px"></div><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn" data-r="0"></button><button class="btn pri" data-r="1"></button></div>';
+    caja.firstChild.textContent=msg;
+    const [bNo,bSi]=caja.querySelectorAll('button'); bNo.textContent=no; bSi.textContent=si;
+    if(peligro){ bSi.style.background='#d9534f'; bSi.style.borderColor='#d9534f'; }
+    const fin=v=>{ fondo.remove(); res(v); };
+    bNo.onclick=()=>fin(false); bSi.onclick=()=>fin(true); fondo.onclick=e=>{ if(e.target===fondo) fin(false); };
+    fondo.appendChild(caja); document.body.appendChild(fondo); bSi.focus();
+  });
+}
 let tT; function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block'; clearTimeout(tT); tT=setTimeout(()=>el.style.display='none',4000); }
 
 /* ================= PEDIDOS ================= */
@@ -798,6 +814,8 @@ async function enviarOrden(texto){
   if(!r.ok){ toast('No se pudo enviar ('+r.status+')'); return false; }
   return true;
 }
+function marcarEnviado(id, que){ try{ localStorage.setItem('tq_ped_'+id, JSON.stringify({que, hora:new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})})); }catch(e){} }
+function leerEnviado(id){ try{ return JSON.parse(localStorage.getItem('tq_ped_'+id)||'null'); }catch(e){ return null; } }
 function renderPedidos(){
   const el = document.getElementById('v-pedidos'); if(!el || !D) return;
   const nb = document.getElementById('nPed'); const pend = D.pedidos?.propuesta && D.pedidos.propuesta.estado==='pendiente';
@@ -817,10 +835,11 @@ function renderPedidos(){
       <div class="muted" style="font-size:13px;margin-bottom:8px">Propuesto ${esc(pr.creada)} · entrega estimada <b>${esc(pr.entrega)}</b></div>
       <div style="overflow-x:auto"><table><tr><th>Producto</th><th class="r">Hoy</th><th class="r">Alcanza</th><th class="r">Cist.</th><th class="r">Litros</th></tr>
       ${pr.lineas.map(x=>`<tr><td><span class="dot" style="background:${color(x.producto)}"></span> ${esc(x.producto)}</td><td class="r num">${L(x.volumen)}</td><td class="r num">${dias(x.autonomia_h)}</td><td class="r num">${x.cisterna}</td>
-        <td class="r"><input class="lt num" type="number" step="500" min="0" data-cod="${esc(x.codigo)}" value="${x.litros}"></td></tr>`).join('')}
+        <td class="r"><input class="lt num" type="number" step="500" min="0" title="0 o 4.000 L como mínimo" data-cod="${esc(x.codigo)}" value="${x.litros}"></td></tr>`).join('')}
       </table></div>
       <div class="stat num" style="margin-top:10px"><div><b>${L(tot)}</b><small>total</small></div><div><b>${pr.estimado?P_(pr.estimado):'s/d'}</b><small>monto estimado</small></div></div>
-      <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="pAprobar">✅ Aprobar pedido</button><button class="btn" id="pRechazar">Rechazar</button></div>
+      ${(()=>{ const e=leerEnviado(pr.id); return e ? `<div class="alert n" style="margin-top:10px">✔ ${e.que==='aprobado'?'Aprobación':'Rechazo'} enviado a las ${esc(e.hora)}. El agente lo procesa en 5 minutos como máximo; te llega el aviso al celular.</div>` : ''; })()}
+      <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="pAprobar" ${leerEnviado(pr.id)?'disabled':''}>✅ Aprobar pedido</button><button class="btn" id="pRechazar" ${leerEnviado(pr.id)?'disabled':''}>Rechazar</button></div>
       <div class="muted" style="font-size:12px;margin-top:6px">El agente lo procesa en 5 minutos como máximo. ${P.modo==='real'?'Al aprobar se SOLICITA en el portal y te llega el monto a pagar.':'Modo prueba: completa el formulario del portal y te manda la captura, sin solicitar.'}</div>
     </div></section>`;
   } else {
@@ -856,10 +875,10 @@ function renderPedidos(){
     <div class="pform" id="pform">
       <label class="row" style="flex-direction:row;align-items:center;gap:8px;color:var(--tx);font-size:14px"><input type="checkbox" id="pp_activo" ${p.activo!==false?'checked':''}> Pedidos automáticos activos</label>
       <label>Pedir cuando el combustible alcance para menos de (días)<input type="number" id="pp_autonomia_dias" min="1" max="30" step="0.5" value="${p.autonomia_dias??4}"></label>
-      <label>Litros máximos por pedido<input type="number" id="pp_max_litros" min="500" max="38000" step="500" value="${p.max_litros??4000}"></label>
+      <label>Litros máximos por pedido<input type="number" id="pp_max_litros" min="4000" max="38000" step="500" value="${p.max_litros??4000}"></label>
       <label>Llenar el tanque hasta (%)<input type="number" id="pp_llenar_pct" min="10" max="100" step="5" value="${p.llenar_pct??90}"></label>
       <label>Redondear a múltiplos de (L)<input type="number" id="pp_multiplo" min="1" step="100" value="${p.multiplo??500}"></label>
-      <label>Mínimo por producto (L)<input type="number" id="pp_minimo" min="0" step="500" value="${p.minimo??1000}"></label>
+      <label>Mínimo por producto (L)<input type="number" id="pp_minimo" min="4000" step="500" value="${Math.max(p.minimo??4000,4000)}"></label>
       <label>Demora de entrega (días)<input type="number" id="pp_demora_dias" min="0" max="10" step="1" value="${p.demora_dias??2}"></label>
       <label>Proponer desde (hora)<input type="number" id="pp_hora_desde" min="0" max="23" value="${p.hora_desde??7}"></label>
       <label>Proponer hasta (hora)<input type="number" id="pp_hora_hasta" min="1" max="24" value="${p.hora_hasta??17}"></label>
@@ -882,14 +901,17 @@ function renderPedidos(){
     const nuevos = [...el.querySelectorAll('input.lt')].map(i=>[i.dataset.cod, Math.max(0, Math.round(+i.value||0))]);
     const total = nuevos.reduce((s,x)=>s+x[1],0);
     if(total<=0){ toast('El pedido quedó en 0 L.'); return; }
-    if(total > (p.max_litros||38000) && !confirm(`El pedido suma ${L(total)}, más que el máximo configurado (${L(p.max_litros)}). ¿Aprobar igual?`)) return;
+    const chico = nuevos.find(([c,l])=>l>0 && l<4000);
+    if(chico){ toast('El portal no acepta menos de 4.000 L por producto (poné 0 para sacarlo).'); return; }
+    if(total > (p.max_litros||38000) && !(await preguntar(`El pedido suma ${L(total)}, más que el máximo configurado (${L(p.max_litros)}). ¿Aprobar igual?`,'Aprobar igual'))) return;
     const det = nuevos.map(([c,l])=>`${PROD_PORTAL[c]||c}: ${L(l)}`).join('\n');
-    if(!confirm(`${P.modo==='real'?'Se SOLICITARÁ en el portal de Puma':'Modo prueba: se completará el formulario sin solicitar'}:\n\n${det}\nEntrega estimada: ${pr.entrega}\n\n¿Confirmás?`)) return;
+    const esReal = P.modo==='real' || pr.real;
+    if(!(await preguntar(`${esReal?'⚠️ Se SOLICITARÁ en el portal de Puma':'🧪 Modo prueba: se completará el formulario sin solicitar'}:\n\n${det}\nEntrega: primera fecha disponible\n\n¿Confirmás?`, esReal?'Sí, solicitar':'Sí, probar'))) return;
     for(const [c,l] of nuevos){ if(l!==orig[c]) if(!await enviarOrden(`LITROS ${pr.id} ${pr.codigo} ${c} ${l}`)) return; }
-    if(await enviarOrden(`APROBAR ${pr.id} ${pr.codigo}`)){ toast('Aprobado. El agente lo procesa en 5 minutos como máximo.'); ap.disabled = true; }
+    if(await enviarOrden(`APROBAR ${pr.id} ${pr.codigo}`)){ marcarEnviado(pr.id,'aprobado'); renderPedidos(); toast('Aprobado. El agente lo procesa en 5 minutos como máximo.'); }
   };
   const re = document.getElementById('pRechazar');
-  if(re) re.onclick = async ()=>{ if(confirm('¿Rechazar el pedido sugerido?') && await enviarOrden(`RECHAZAR ${pr.id} ${pr.codigo}`)){ toast('Rechazado.'); re.disabled = true; } };
+  if(re) re.onclick = async ()=>{ if(await preguntar('¿Rechazar el pedido sugerido?','Rechazar','Volver',true) && await enviarOrden(`RECHAZAR ${pr.id} ${pr.codigo}`)){ marcarEnviado(pr.id,'rechazado'); renderPedidos(); toast('Rechazado.'); } };
   const g = document.getElementById('pGuardar');
   if(g) g.onclick = async ()=>{
     const num = id => +document.getElementById(id).value;
@@ -902,6 +924,7 @@ function renderPedidos(){
       productos: [...el.querySelectorAll('.pp_prod:checked')].map(i=>i.value),
       dias: [...el.querySelectorAll('.pp_dia:checked')].map(i=>+i.value)});
     if(PEDP.max_litros > 38000){ toast('El portal acepta hasta 38.000 L por pedido.'); return; }
+    if(PEDP.minimo < 4000 || PEDP.max_litros < 4000){ toast('El mínimo del portal es 4.000 L.'); return; }
     await guardarReglas('Parámetros de pedido guardados');
     renderPedidos();
   };
