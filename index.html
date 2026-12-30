@@ -143,6 +143,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .chips label{flex-direction:row!important;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 10px;color:var(--tx)!important;font-size:13px!important;cursor:pointer}
 .chips input{accent-color:var(--ok)}
 .prop{border:1px solid rgba(74,163,255,.45);background:rgba(74,163,255,.07);border-radius:12px;padding:12px}
+.mn_lt{width:88px;background:#0f1720;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--tx);text-align:right}
 .prop input.lt{width:88px;background:#0f1720;border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--tx);text-align:right}
 .badge2{display:inline-block;font-size:11px;border-radius:999px;padding:2px 8px;font-weight:600}
 .b-prueba{background:rgba(229,168,59,.18);color:#ffd27a;border:1px solid rgba(229,168,59,.5)}
@@ -429,7 +430,9 @@ function render(){
   const nb = document.getElementById('nAct'); nb.textContent = act_.length; nb.classList.toggle('hide', !act_.length);
 
   // tanques
-  document.getElementById('medicion').textContent = D.fuente==='siges' ? 'medición manual de playeros (SIGES) + estimado por ventas' : (D.tanques?.[0]?.medicion ? 'última medición ' + D.tanques[0].medicion : '');
+  const sonda = (D.tanques||[]).find(t=>t.telemedicion);
+  document.getElementById('medicion').textContent = sonda ? 'telemedición Fusion · última medición ' + sonda.medicion + ' · ventas y GNC de SIGES'
+    : D.fuente==='siges' ? 'medición manual de playeros (SIGES) + estimado por ventas' : (D.tanques?.[0]?.medicion ? 'última medición ' + D.tanques[0].medicion : '');
   const off = (D.tanques_config||[]).filter(x=>!x.habilitado);
   document.getElementById('offs').innerHTML = off.length ? 'Sin controlar: ' + off.map(x=>`<span>T${x.tanque} ${esc(nombre(x.producto))}</span>`).join('') + ' <a href="#" id="irTq" style="color:var(--acc)">habilitar</a>' : '';
   const ir = document.getElementById('irTq'); if(ir) ir.onclick = e=>{ e.preventDefault(); document.querySelector('.tabs [data-v=alertas]').click(); document.getElementById('tqs').scrollIntoView({behavior:'smooth'}); };
@@ -871,7 +874,7 @@ function renderPedidos(){
         <td class="r"><input class="lt num" type="number" step="500" min="0" title="0 o 4.000 L como mínimo" data-cod="${esc(x.codigo)}" value="${x.litros}"></td></tr>`).join('')}
       </table></div>
       <div class="stat num" style="margin-top:10px"><div><b>${L(tot)}</b><small>total</small></div><div><b>${pr.estimado?P_(pr.estimado):'s/d'}</b><small>monto estimado</small></div></div>
-      ${(()=>{ const e=leerEnviado(pr.id); return e ? `<div class="alert n" style="margin-top:10px">✔ ${e.que==='aprobado'?'Aprobación':'Rechazo'} enviado a las ${esc(e.hora)}. El agente lo procesa en 5 minutos como máximo; te llega el aviso al celular.</div>` : ''; })()}
+      ${(()=>{ const e=leerEnviado(pr.id); return e ? `<div class="alert n" style="margin-top:10px">✔ ${e.que==='aprobado'?'Aprobación':'Rechazo'} enviado (${esc(e.hora)}). El agente lo procesa en 5 minutos como máximo; te llega el aviso al celular.</div>` : ''; })()}
       <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="pAprobar" ${leerEnviado(pr.id)?'disabled':''}>✅ Aprobar pedido</button><button class="btn" id="pRechazar" ${leerEnviado(pr.id)?'disabled':''}>Rechazar</button></div>
       <div class="muted" style="font-size:12px;margin-top:6px">El agente lo procesa en 5 minutos como máximo. ${P.modo==='real'?'Al aprobar se SOLICITA en el portal y te llega el monto a pagar.':'Modo prueba: completa el formulario del portal y te manda la captura, sin solicitar.'}</div>
     </div></section>`;
@@ -885,6 +888,24 @@ function renderPedidos(){
       </table></section>`;
   }
 
+  // pedido manual
+  {
+    const nec = Object.fromEntries((P.necesidad||[]).map(x=>[x.codigo,x]));
+    const env = leerEnviado('manual');
+    const reciente = env && (Date.now() - (env.t||0) < 15*60*1000);
+    h += `<section class="card"><h2>Pedido manual ${modo}</h2>
+      <div class="muted" style="font-size:13px;margin-bottom:10px">Pedí ahora sin esperar la sugerencia automática. Mínimo 4.000 L por producto. Se carga con CIF y la primera fecha de entrega disponible; el monto a pagar te llega al celular.</div>
+      <div style="overflow-x:auto"><table><tr><th>Producto</th><th class="r">Stock</th><th class="r">Alcanza</th><th class="r">Litros</th></tr>
+      ${Object.entries(PROD_PORTAL).map(([c,n])=>{ const x=nec[c]; return `<tr>
+        <td><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" class="mn_sel" value="${c}"> ${esc(n)}</label></td>
+        <td class="r num">${x?L(x.volumen):'—'}</td><td class="r num">${x?dias(x.autonomia_h):'—'}</td>
+        <td class="r"><input class="lt num mn_lt" data-cod="${c}" type="number" min="4000" max="38000" step="500" value="4000"></td></tr>`; }).join('')}
+      </table></div>
+      ${reciente?`<div class="alert n" style="margin-top:10px">✔ Pedido manual enviado (${esc(env.hora)}). El agente lo carga en 5 minutos como máximo; te llega el aviso al celular.</div>`:''}
+      <div class="acts" style="justify-content:flex-start"><button class="btn pri" id="pManual">🛒 Hacer pedido ahora</button></div>
+    </section>`;
+  }
+
   // cuenta
   const c = P.cuenta;
   if(c) h += `<section class="card"><h2>Cuenta en el portal de Puma <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">${esc(c.actualizado||'')}</span></h2>
@@ -895,7 +916,7 @@ function renderPedidos(){
   const hs = P.historial||[], ps = (P.propuestas||[]).filter(x=>x.estado!=='cargada');
   h += `<section class="card"><h2>Pedidos cargados</h2><div style="overflow-x:auto"><table>
     <tr><th>Pedido</th><th>Cargado</th><th>Entrega</th><th class="r">Litros</th><th class="r">Monto a pagar</th><th>Estado</th></tr>
-    ${hs.map(x=>`<tr><td class="num">${esc(x.portal_id)}</td><td>${esc(x.fecha)}</td><td>${esc(x.entrega)}</td><td class="r num">${L(x.lineas.reduce((s,y)=>s+y.litros,0))}</td><td class="r num"><b>${P_(x.total)}</b></td><td><span class="tag">${esc(x.estado)}</span></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Todavía no se cargó ningún pedido desde Alertas Fusion.</td></tr>'}
+    ${hs.map(x=>`<tr><td class="num">${esc(x.portal_id)}${x.manual?' <span class="tag">manual</span>':''}</td><td>${esc(x.fecha)}</td><td>${esc(x.entrega)}</td><td class="r num">${L(x.lineas.reduce((s,y)=>s+y.litros,0))}</td><td class="r num"><b>${P_(x.total)}</b></td><td><span class="tag">${esc(x.estado)}</span></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Todavía no se cargó ningún pedido desde Alertas Fusion.</td></tr>'}
     </table></div>
     ${ps.length?`<div style="height:12px"></div><h2>Propuestas anteriores</h2><table><tr><th>Fecha</th><th class="r">Litros</th><th>Resultado</th></tr>
       ${ps.slice(0,10).map(x=>`<tr><td>${esc(x.creada)}</td><td class="r num">${L(x.lineas.reduce((s,y)=>s+y.litros,0))}</td><td>${esc(x.estado)}${x.resultado?' · <span class="muted">'+esc(x.resultado.slice(0,140))+'</span>':''}</td></tr>`).join('')}</table>`:''}
@@ -945,6 +966,24 @@ function renderPedidos(){
   };
   const re = document.getElementById('pRechazar');
   if(re) re.onclick = async ()=>{ if(await preguntar('¿Rechazar el pedido sugerido?','Rechazar','Volver',true) && await enviarOrden(`RECHAZAR ${pr.id} ${pr.codigo}`)){ marcarEnviado(pr.id,'rechazado'); renderPedidos(); toast('Rechazado.'); } };
+  const mb = document.getElementById('pManual');
+  if(mb) mb.onclick = async ()=>{
+    const sel = [...el.querySelectorAll('.mn_sel:checked')].map(i=>i.value);
+    if(!sel.length){ await avisar('Tildá al menos un producto.'); return; }
+    const lineas = sel.map(c=>[c, Math.round(+el.querySelector(`.mn_lt[data-cod="${c}"]`).value||0)]);
+    const malo = lineas.find(([c,l])=>l<4000 || l>38000);
+    if(malo){ await avisar(`${PROD_PORTAL[malo[0]]}: los litros tienen que estar entre 4.000 y 38.000.`); return; }
+    const total = lineas.reduce((a,x)=>a+x[1],0);
+    if(total>38000){ await avisar('El portal acepta hasta 38.000 L por pedido.'); return; }
+    const pend = P.propuesta && P.propuesta.estado==='pendiente' ? '\n\nHay un pedido sugerido pendiente: se reemplaza por este.' : '';
+    const esReal = P.modo==='real';
+    const det = lineas.map(([c,l])=>`${PROD_PORTAL[c]}: ${L(l)}`).join('\n');
+    if(!(await preguntar(`${esReal?'⚠️ Se SOLICITARÁ en el portal de Puma':'🧪 Modo prueba: se completará el formulario sin solicitar'}:\n\n${det}\nTotal: ${L(total)}\nCIF · primera fecha disponible${pend}\n\n¿Confirmás?`, esReal?'Sí, pedir':'Sí, probar'))) return;
+    if(await enviarOrden('MANUAL ' + lineas.map(([c,l])=>c+':'+l).join(','))){
+      try{ localStorage.setItem('tq_ped_manual', JSON.stringify({que:'manual', t:Date.now(), hora:new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})})); }catch(e){}
+      renderPedidos(); toast('Pedido manual enviado.');
+    }
+  };
   const g = document.getElementById('pGuardar');
   if(g) g.onclick = async ()=>{
     const num = id => +document.getElementById(id).value;
